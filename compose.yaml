@@ -1,0 +1,18 @@
+services:
+  crater:
+    build: .
+    container_name: crater
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+    networks: [proxy]
+    volumes:
+      - logs:/data/logs
+    # ports:
+    #   - "127.0.0.1:8400:8000"
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-crater-proxy}
+    external: true
+volumes:
+  logs:

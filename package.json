@@ -1,0 +1,22 @@
+{
+  "name": "craterclub",
+  "version": "1.0.0",
+  "description": "Turn-based classroom artillery game",
+  "main": "server.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js",
+    "smoke": "node smoke.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.51.1",
+    "prettier": "^3.5.3"
+  }
+}

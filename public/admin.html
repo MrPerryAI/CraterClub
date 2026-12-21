@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8" /><title>Crater Club admin</title
+><link rel="stylesheet" href="/style.css" />
+<main>
+  <h1>Room management</h1>
+  <button onclick="refresh()">Refresh</button>
+  <section></section>
+</main>
+<script>
+  async function refresh(code, id) {
+    let res = await fetch(
+      "/rooms" + (code ? "?code=" + code + (id ? "&id=" + id : "") : ""),
+      { method: code ? "POST" : "GET", headers: { "X-Club": "admin" } },
+    );
+    let rooms = await res.json(),
+      el = document.querySelector("section");
+    el.textContent = rooms.length ? "" : "No rooms open.";
+    for (let r of rooms) {
+      function row(label, action, id) {
+        let line = document.createElement("p"),
+          b = document.createElement("button");
+        line.textContent = label + " ";
+        b.textContent = action;
+        b.onclick = () =>
+          confirm(action + " " + label + "?") && refresh(r.code, id);
+        line.append(b);
+        el.append(line);
+      }
+      row(r.code, "Close room");
+      for (let p of r.players) row(p.name + " · " + p.ip, "Kick", p.id);
+    }
+  }
+  refresh();
+</script>
