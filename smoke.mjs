@@ -37,6 +37,50 @@ async function page(name) {
   await p.fill("#name", name);
   return p;
 }
+async function controls(state) {
+  const p = await context.newPage();
+  p.setDefaultTimeout(5000);
+  let socket,
+    sent = [];
+  await p.routeWebSocket("**/*", (ws) => {
+    socket = ws;
+    ws.onMessage((data) => sent.push(JSON.parse(data)));
+  });
+  await p.goto(url);
+  let { g } = state,
+    tank = active(g);
+  tank.stock[10] = 150;
+  g.h.fill(tank.y);
+  socket.send(JSON.stringify(state));
+  await p.getByRole("button", { name: "Drive right" }).focus();
+  for (let i = 0; i < 30; i++) await p.keyboard.down("Enter");
+  await p.keyboard.up("Enter");
+  await p.waitForTimeout(150);
+  assert.equal(sent.length, 1);
+  for (let key of ["a", "d"]) {
+    sent = [];
+    for (let i = 0; i < 30; i++) {
+      await p.keyboard.down(key);
+      await p.waitForTimeout(25);
+    }
+    await p.keyboard.up(key);
+    assert.ok(sent.length >= 2 && sent.length <= 15);
+    assert.ok(
+      sent.every((m) => m.type === "drive" && m.dir === (key === "a" ? -1 : 1)),
+    );
+  }
+  tank.x = 4;
+  g.h[5] = tank.y - 6;
+  socket.send(JSON.stringify(state));
+  await p.waitForTimeout(150);
+  sent = [];
+  await p.keyboard.press("a");
+  await p.keyboard.press("d");
+  await click(p, "Drive left");
+  await p.waitForTimeout(100);
+  assert.deepEqual(sent, []);
+  await p.close();
+}
 let click = (p, label) =>
   p.getByRole("button", { name: label, exact: true }).click();
 try {
@@ -45,8 +89,28 @@ try {
     assert.equal(response.status(), 200);
     assert.match(response.headers()["content-type"], /^image\/svg\+xml/);
   }
+  const blocked = await context.newPage();
+  await blocked.addInitScript(() => {
+    for (const key of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, key, {
+        get() {
+          throw new DOMException("Blocked", "SecurityError");
+        },
+      });
+  });
+  blocked.setDefaultTimeout(5000);
+  await blocked.goto(url);
+  await click(blocked, "Mute");
+  await click(blocked, "Unmute");
+  await blocked.fill("#name", "West");
+  await click(blocked, "Create room");
+  await blocked.waitForSelector("#rounds");
+  await click(blocked, "Leave");
+  await blocked.waitForSelector("#name");
+  await blocked.close();
   const desktop = await context.newPage();
   desktop.setDefaultTimeout(5000);
+  await desktop.goto(url + "/words.json");
   await desktop.setContent(
     `<iframe src="${url}" width="800" height="500"></iframe>`,
   );
@@ -98,6 +162,7 @@ try {
   await a.getByText("Rover 3").waitFor();
   await click(a, "Start match");
   await a.waitForSelector("#angle");
+  await controls(structuredClone(a.state));
   await a.screenshot({ path: tmpdir() + "/crater-field.png" });
   let shops = 0;
   for (let i = 0; i < 60; i++) {

@@ -1,4 +1,5 @@
 import {
+  canDrive,
   branches,
   costs,
   price,
@@ -50,7 +51,10 @@ function warn(s) {
   noticeTimer = setTimeout(() => ($("#notice").textContent = ""), 3500);
 }
 let audio,
+  muted = false;
+try {
   muted = localStorage.mute === "yes";
+} catch {}
 function soundLabel() {
   $("#sound").textContent = muted ? "Unmute" : "Mute";
 }
@@ -61,7 +65,9 @@ document.addEventListener("pointerdown", () => {
 });
 $("#sound").onclick = () => {
   muted = !muted;
-  localStorage.mute = muted ? "yes" : "no";
+  try {
+    localStorage.mute = muted ? "yes" : "no";
+  } catch {}
   soundLabel();
 };
 function tone(from, to, length, type = "sine", delay = 0) {
@@ -91,8 +97,10 @@ function connect() {
     (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/",
   );
   socket.onopen = () => {
-    if (sessionStorage.seat && !local)
-      send({ type: "resume", ...JSON.parse(sessionStorage.seat) });
+    try {
+      if (sessionStorage.seat && !local)
+        send({ type: "resume", ...JSON.parse(sessionStorage.seat) });
+    } catch {}
   };
   socket.onclose = () => {
     if (!local) {
@@ -120,7 +128,9 @@ function connect() {
       warn(m.error);
     }
     if (m.left) {
-      sessionStorage.removeItem("seat");
+      try {
+        sessionStorage.removeItem("seat");
+      } catch {}
       g = null;
       lastMove = null;
       render();
@@ -135,7 +145,9 @@ function connect() {
       id = m.id;
       code = m.code;
       offset = m.now - Date.now();
-      sessionStorage.seat = JSON.stringify({ code, token: m.token });
+      try {
+        sessionStorage.seat = JSON.stringify({ code, token: m.token });
+      } catch {}
       if (!unchanged) render();
     }
   };
@@ -149,7 +161,13 @@ const shopper = () =>
   g.players.find((p) => (local ? !p.ready && !p.level : p.id === id));
 const mine = () =>
   g.phase === "turn" && (local ? !active(g).level : active(g).id === id);
+let lastDrive = -Infinity;
 function command(type, data = {}) {
+  if (type === "drive") {
+    let now = performance.now();
+    if (now - lastDrive < 100 || !canDrive(g, active(g), data.dir)) return;
+    lastDrive = now;
+  }
   let m = { type, ...data, move: g?.move };
   if (!local) return send(m);
   try {
@@ -645,6 +663,14 @@ function sync() {
   draw();
 }
 document.onkeydown = (e) => {
+  if (
+    e.repeat &&
+    ((e.key === "Enter" && e.target.matches?.("button")) ||
+      e.target.matches?.("#chat, .options select, .options input"))
+  ) {
+    e.preventDefault();
+    return;
+  }
   if (
     !g ||
     !mine() ||

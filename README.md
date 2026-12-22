@@ -88,7 +88,7 @@ For Node, copy the directory named by `LOG_DIR`. Keep backups in protected stora
 
 - Limit access to the classroom network. Anyone who can reach the game can see open rooms and join them. Use nicknames instead of student names.
 - Use HTTPS for administration. The browser sends the administrator credentials with each authenticated request. Keep `.env` private.
-- Allow only the trusted proxy to reach the container. It should set `X-Forwarded-For` from the client connection because the game uses that header for logged addresses.
+- Allow only the trusted proxy to reach the container. It should set `X-Forwarded-For` from the client connection because the game uses the last address in that header for logs and the five-room limit per IP.
 
 ## Tests
 

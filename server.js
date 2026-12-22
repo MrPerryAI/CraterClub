@@ -152,13 +152,17 @@ export function create(
       let fresh = m.type === "create";
       if (fresh) {
         check(rooms.size < 100, "Room limit reached.");
+        check(
+          [...rooms.values()].filter((q) => q.ip === s.ip).length < 5,
+          "Too many rooms from this computer.",
+        );
         let code;
         do {
           code = Array.from({ length: 4 }, () =>
             String.fromCharCode(65 + randomInt(26)),
           ).join("");
         } while (rooms.has(code));
-        r = { code, g: room(), links: new Map() };
+        r = { code, ip: s.ip, g: room(), links: new Map() };
       } else r = rooms.get(m.code);
       check(r, "Room not found.");
       p = add(r.g, m.name, m.color, words);

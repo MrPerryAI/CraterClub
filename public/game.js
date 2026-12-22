@@ -422,6 +422,16 @@ function next(g, now) {
   } while (!active(g).hp);
   turn(g, now);
 }
+export function canDrive(g, p, dir) {
+  let x = p.x + dir;
+  return (
+    p.stock[10] > 0 &&
+    x >= 4 &&
+    x <= 635 &&
+    g.h[x] >= p.y - (p.skills[2] >= 3 ? 12 : 5) &&
+    !g.players.some((q) => q !== p && q.hp && Math.abs(q.x - x) < 16)
+  );
+}
 export function action(g, p, m, now = Date.now()) {
   check(p && p.online && !p.gone);
   if (m.type === "start") {
@@ -461,15 +471,8 @@ export function action(g, p, m, now = Date.now()) {
   if (m.type === "drive") {
     check(Math.abs(m.dir) === 1 && Number.isInteger(m.dir) && p.stock[10]);
     for (let i = 0; i < 5 && p.stock[10]; i++) {
-      let x = p.x + m.dir;
-      if (
-        x < 4 ||
-        x > 635 ||
-        g.h[x] < p.y - (p.skills[2] >= 3 ? 12 : 5) ||
-        g.players.some((q) => q !== p && q.hp && Math.abs(q.x - x) < 16)
-      )
-        break;
-      p.x = x;
+      if (!canDrive(g, p, m.dir)) break;
+      p.x += m.dir;
       p.stock[10]--;
       settle(g, p);
       if (!p.hp) {

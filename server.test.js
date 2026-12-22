@@ -28,9 +28,9 @@ async function fixture(t) {
     for (let s of sockets) s.terminate();
     server.close();
   });
-  async function client() {
+  async function client(ip = "192.0.2.10") {
     let s = new WebSocket(url, {
-      headers: { "X-Forwarded-For": "192.0.2.10" },
+      headers: { "X-Forwarded-For": ip },
     });
     sockets.push(s);
     let messages = [],
@@ -185,5 +185,27 @@ test(
     c.post("resume", { code, token });
     await c.take((m) => m.left);
     assert.ok(logs().some((l) => l.reason === "expired"));
+  },
+);
+
+test(
+  "room limit follows the creator through proxy and disconnect",
+  { timeout: 5000 },
+  async (t) => {
+    const { client } = await fixture(t);
+    async function createRoom(ip) {
+      let s = await client(ip);
+      s.post("create", { name: "North", color: colors[0] });
+      let result = await s.take((m) => m.g || m.error);
+      s.close();
+      await once(s, "close");
+      return result;
+    }
+    for (let i = 0; i < 5; i++) assert.ok((await createRoom()).g);
+    assert.match(
+      (await createRoom("192.0.2.11, 192.0.2.10")).error,
+      /Too many rooms/,
+    );
+    assert.ok((await createRoom("192.0.2.11")).g);
   },
 );
